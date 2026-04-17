@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<title>Pantalla Consulado</title>
+<style>
+  :root {
+    --azul: #1a2f5a;
+    --oro:  #c9a84c;
+    --burdeos: #8b1a2f;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: var(--azul);
+    font-family: 'Segoe UI', sans-serif;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+
+  /* ── RELOJES ── */
+  .relojes {
+    display: flex;
+    justify-content: center;
+    gap: 80px;
+    padding: 18px 48px;
+    border-bottom: 1px solid rgba(201,168,76,0.3);
+  }
+
+  .reloj-bloque {
+    text-align: center;
+  }
+
+  .reloj-bloque .ciudad {
+    font-size: 11px;
+    letter-spacing: 0.28em;
+    text-transform: uppercase;
+    color: var(--oro);
+    margin-bottom: 4px;
+  }
+
+  .reloj-bloque .hora {
+    font-family: 'Courier New', monospace;
+    font-size: 44px;
+    color: white;
+    letter-spacing: 0.04em;
+    line-height: 1;
+  }
+
+  .reloj-bloque .zona {
+    font-size: 10px;
+    color: rgba(255,255,255,0.35);
+    letter-spacing: 0.16em;
+    margin-top: 4px;
+    text-transform: uppercase;
+  }
+
+  .sep-v {
+    width: 1px;
+    background: rgba(201,168,76,0.3);
+    align-self: stretch;
+  }
+
+  /* ── TICKER ── */
+  .ticker-wrap {
+    display: flex;
+    align-items: center;
+    height: 52px;
+    border-top: 2px solid var(--oro);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .ticker-etiq {
+    flex-shrink: 0;
+    background: var(--burdeos);
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding: 0 20px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: white;
+    white-space: nowrap;
+    gap: 8px;
+  }
+
+  .ticker-etiq::before {
+    content: '';
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: white;
+    opacity: 0.7;
+    display: inline-block;
+  }
+
+  .ticker-inner {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+    height: 100%;
+  }
+
+  .ticker-inner::before,
+  .ticker-inner::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 30px;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .ticker-inner::before { left: 0;  background: linear-gradient(to right, var(--azul), transparent); }
+  .ticker-inner::after  { right: 0; background: linear-gradient(to left,  var(--azul), transparent); }
+
+  .ticker-pista {
+    display: flex;
+    align-items: center;
+    height: 100%;
+    white-space: nowrap;
+  }
+
+  .ticker-item {
+    font-size: 14px;
+    color: rgba(255,255,255,0.8);
+    padding-right: 70px;
+    letter-spacing: 0.02em;
+  }
+
+  .ticker-sep {
+    color: var(--oro);
+    padding-right: 70px;
+    font-size: 14px;
+  }
+
+  @keyframes scroll {
+    0%   { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Relojes -->
+  <div class="relojes">
+    <div class="reloj-bloque">
+      <div class="ciudad">Madrid</div>
+      <div class="hora" id="hora-madrid">--:--</div>
+      <div class="zona">Europe / Madrid</div>
+    </div>
+    <div class="sep-v"></div>
+    <div class="reloj-bloque">
+      <div class="ciudad">Nueva York</div>
+      <div class="hora" id="hora-nyc">--:--</div>
+      <div class="zona">America / New York</div>
+    </div>
+  </div>
+
+  <!-- Ticker -->
+  <div class="ticker-wrap">
+    <div class="ticker-etiq">Última hora</div>
+    <div class="ticker-inner">
+      <div class="ticker-pista" id="ticker-pista">
+        <span class="ticker-item">Cargando noticias...</span>
+      </div>
+    </div>
+  </div>
+
+<script>
+  /* ── RELOJES ── */
+  function actualizarRelojes() {
+    const ahora = new Date();
+    const fmt = tz => new Intl.DateTimeFormat('es-ES', {
+      timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+    }).format(ahora);
+
+    document.getElementById('hora-madrid').textContent = fmt('Europe/Madrid');
+    document.getElementById('hora-nyc').textContent    = fmt('America/New_York');
+  }
+  actualizarRelojes();
+  setInterval(actualizarRelojes, 1000);
+
+  /* ── TICKER NOTICIAS ── */
+  async function cargarNoticias() {
+    const RSS = 'https://api2.rtve.es/rss/temas_noticias.xml';
+    const URL = 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(RSS);
+
+    try {
+      const resp = await fetch(URL);
+      const data = await resp.json();
+      if (data.status !== 'ok' || !data.items?.length) throw new Error();
+
+      const pista = document.getElementById('ticker-pista');
+      const html  = data.items.map(n =>
+        `<span class="ticker-item">${n.title}</span><span class="ticker-sep">◆</span>`
+      ).join('');
+
+      pista.innerHTML = html + html; // duplicado para scroll continuo
+
+      // Velocidad proporcional al contenido
+      const ancho = pista.scrollWidth / 2;
+      const dur   = ancho / 75; // px/s
+      pista.style.animation = `scroll ${dur}s linear infinite`;
+
+    } catch {
+      const pista = document.getElementById('ticker-pista');
+      pista.innerHTML = '<span class="ticker-item">No se ha podido conectar con el servicio de noticias</span>';
+    }
+  }
+
+  cargarNoticias();
+  setInterval(cargarNoticias, 10 * 60 * 1000); // cada 10 min
+</script>
+</body>
+</html>
